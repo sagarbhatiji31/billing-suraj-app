@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Billing System - Linked</title>
+    
+    <style>
+        /* --- AAPKA CSS START --- */
+        :root {
+          --primary: #003366; --bg: #f0f4f7; --accent: #00acee;
+          --success: #00c091; --dark-green: #2d6a4f; --border: #ccc;
+        }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); margin: 0; padding: 0; color: #333; }
+        .top-info-bar { background: var(--primary); color: white; padding: 10px 20px; display: flex; justify-content: space-between; font-size: 12px; align-items: center; }
+        .container { background: white; margin: 12px; padding: 20px; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+        .grid-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 15px; }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        label { font-size: 11px; font-weight: bold; color: #555; text-transform: uppercase; }
+        input, select, textarea { padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; }
+        .product-search-bar { background: #f9f9f9; padding: 15px; border: 1px solid #ddd; display: grid; grid-template-columns: 2fr 1fr 100px 120px; gap: 15px; align-items: flex-end; margin-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; min-width: 1000px; font-size: 11px; margin-top: 10px; }
+        th { background: var(--dark-green); color: white; padding: 10px; border: 1px solid #fff; }
+        td { border: 1px solid #eee; padding: 10px; text-align: center; }
+        .payment-dynamic-area { display: none; grid-template-columns: 1fr 1fr; gap: 15px; margin: 15px 0; padding: 15px; background: #ffffff; border: 1px dashed var(--accent); border-radius: 6px; }
+        .gray-input-block { background: #eeeeee !important; border: 1px solid #dcdcdc !important; border-radius: 6px; padding: 10px; font-weight: bold; width: 90%; }
+        .footer-flex { display: flex; justify-content: space-between; margin-top: 20px; }
+        .net-payable { background: #ffffcc !important; font-weight: bold; font-size: 18px !important; border: 1px solid #ffd700; }
+        .btn { border: none; border-radius: 4px; cursor: pointer; font-weight: bold; padding: 12px 24px; }
+        .btn-add { background: var(--success); color: white; }
+        .btn-print { background: #28a745; color: white; width: 100%; margin-top: 10px; font-size: 16px; }
+        .delete-link { color: red; cursor: pointer; font-weight: bold; }
+        /* --- AAPKA CSS END --- */
+    </style>
+</head>
+<body>
+
+<div class="top-info-bar">
+    <span>BILLING SYSTEM 2026</span>
+    <a class="home-link">HOME</a>
+</div>
+
+<div class="container">
+    <div class="grid-row">
+        <div class="field">
+            <label>Billing Address</label>
+            <textarea id="bAddr" placeholder="Enter Billing Address" oninput="syncAddr()"></textarea>
+        </div>
+        <div class="field">
+            <label>Shipping Address <input type="checkbox" id="sync" onclick="syncAddr()"> Same</label>
+            <textarea id="sAddr" placeholder="Shipping Address"></textarea>
+        </div>
+    </div>
+
+    <div class="product-search-bar">
+        <div class="field">
+            <label>Search Product</label>
+            <input list="pData" id="pInput" onchange="updateStockDisplay()" placeholder="Type product name...">
+            <datalist id="pData">
+                <option value="Samosa" data-code="P001" data-stock="50" data-dp="20" data-sv="5" data-igst="5">
+                <option value="Chai" data-code="P002" data-stock="100" data-dp="10" data-sv="2" data-igst="18">
+            </datalist>
+        </div>
+        <div class="field">
+            <label>Stock</label>
+            <input type="text" id="stockBal" class="gray-input-block" readonly value="0">
+        </div>
+        <div class="field">
+            <label>Qty</label>
+            <input type="number" id="pQty" value="1">
+        </div>
+        <button class="btn btn-add" onclick="addItem()">ADD ITEM</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Del</th><th>Code</th><th>Product</th><th>Batch</th><th>SV</th><th>Total SV</th><th>DP</th><th>Qty</th><th>Amt</th><th>-</th><th>-</th><th>-</th><th>-</th><th>GST%</th><th>Tax</th><th>Total</th>
+            </tr>
+        </thead>
+        <tbody id="cBody"></tbody>
+    </table>
+
+    <div class="footer-flex">
+        <div class="payment-box">
+            <label>PAYMENT MODE</label>
+            <select id="pMode" onchange="handlePaymentLogic()">
+                <option value="">SELECT</option>
+                <option value="CASH">CASH</option>
+                <option value="ONLINE">ONLINE</option>
+                <option value="SPLIT">SPLIT</option>
+            </select>
+            <div id="payArea" class="payment-dynamic-area"></div>
+        </div>
+        
+        <div class="totals-box">
+            <div class="field"><label>Total SV</label><input id="totSV" readonly></div>
+            <div class="field"><label>Total Amt</label><input id="totAmt" readonly></div>
+            <div class="field"><label>Total GST</label><input id="totGST" readonly></div>
+            <div class="field"><label>Net Payable</label><input id="netPay" class="net-payable" readonly></div>
+            <button class="btn btn-print" onclick="validateAndPrint()">PRINT BILL</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* --- AAPKA JAVASCRIPT START --- */
+    function updateStockDisplay() {
+        const val = document.getElementById('pInput').value;
+        const opt = Array.from(document.querySelectorAll('#pData option')).find(o => o.value === val);
+        document.getElementById('stockBal').value = opt ? opt.dataset.stock : "0";
+    }
+
+    function addItem() {
+        const input = document.getElementById('pInput');
+        const qty = parseInt(document.getElementById('pQty').value);
+        const opt = Array.from(document.querySelectorAll('#pData option')).find(o => o.value === input.value);
+        
+        if(!opt) return alert("Select a valid product.");
+
+        const dp = parseFloat(opt.dataset.dp);
+        const sv = parseFloat(opt.dataset.sv);
+        const igst = parseFloat(opt.dataset.igst);
+
+        const amtBeforeTax = (dp * qty) / (1 + (igst/100));
+        const taxAmt = (dp * qty) - amtBeforeTax;
+
+        const row = `<tr>
+            <td><span class="delete-link" onclick="this.closest('tr').remove(); updateAll();">✖</span></td>
+            <td>${opt.dataset.code}</td><td style="text-align:left">${input.value}</td><td>B-2026</td>
+            <td>${sv}</td><td class="row-sv">${(sv * qty).toFixed(2)}</td>
+            <td>${dp}</td><td>${qty}</td>
+            <td class="row-amt">${amtBeforeTax.toFixed(2)}</td>
+            <td>0</td><td>0</td><td>0</td><td>0</td>
+            <td>${igst}%</td><td class="row-tax">${taxAmt.toFixed(2)}</td>
+            <td class="row-total">${(dp * qty).toFixed(2)}</td>
+        </tr>`;
+
+        document.getElementById('cBody').insertAdjacentHTML('beforeend', row);
+        updateAll();
+        input.value = "";
+        document.getElementById('stockBal').value = "0";
+    }
+
+    function updateAll() {
+        let sv = 0, amt = 0, tax = 0, total = 0;
+        document.querySelectorAll('.row-sv').forEach(el => sv += parseFloat(el.innerText));
+        document.querySelectorAll('.row-amt').forEach(el => amt += parseFloat(el.innerText));
+        document.querySelectorAll('.row-tax').forEach(el => tax += parseFloat(el.innerText));
+        document.querySelectorAll('.row-total').forEach(el => total += parseFloat(el.innerText));
+
+        document.getElementById('totSV').value = sv.toFixed(2);
+        document.getElementById('totAmt').value = amt.toFixed(2);
+        document.getElementById('totGST').value = tax.toFixed(2);
+        document.getElementById('netPay').value = total.toFixed(2);
+        handlePaymentLogic(); 
+    }
+
+    function syncAddr() {
+        const s = document.getElementById('sAddr');
+        if(document.getElementById('sync').checked) {
+            s.value = document.getElementById('bAddr').value;
+            s.readOnly = true;
+        } else { s.readOnly = false; }
+    }
+
+    function handlePaymentLogic() {
+        const mode = document.getElementById('pMode').value;
+        const net = parseFloat(document.getElementById('netPay').value) || 0;
+        const area = document.getElementById('payArea');
+        area.innerHTML = "";
+        area.style.display = (mode && mode !== "") ? "grid" : "none";
+
+        if (mode === "CASH") {
+            area.innerHTML = `<div class="field" style="grid-column: span 2;"><label>Cash Amount</label><input type="number" id="inCash" class="gray-input-block" value="${net.toFixed(2)}"></div>`;
+        } else if (mode === "ONLINE") {
+            area.innerHTML = `
+                <div class="field"><label>Online Amount</label><input type="number" id="inOnline" class="gray-input-block" value="${net.toFixed(2)}"></div>
+                <div class="field"><label>UTR / Ref No</label><input type="text" id="inUTR" class="gray-input-block" placeholder="Enter Ref ID"></div>`;
+        } else if (mode === "SPLIT") {
+            area.innerHTML = `
+                <div class="field"><label>Cash Portion</label><input type="number" id="inCash" class="gray-input-block" value="${(net/2).toFixed(2)}"></div>
+                <div class="field"><label>Online Portion</label><input type="number" id="inOnline" class="gray-input-block" value="${(net/2).toFixed(2)}"></div>
+                <div class="field" style="grid-column: span 2;"><label>UTR / Ref No</label><input type="text" id="inUTR" class="gray-input-block" placeholder="Enter Transaction Ref"></div>`;
+        }
+    }
+
+    function validateAndPrint() {
+        const net = parseFloat(document.getElementById('netPay').value);
+        if(!net || net <= 0) return alert("Error: No items in cart.");
+
+        const mode = document.getElementById('pMode').value;
+        const cash = parseFloat(document.getElementById('inCash')?.value || 0);
+        const online = parseFloat(document.getElementById('inOnline')?.value || 0);
+        const utr = document.getElementById('inUTR')?.value;
+
+        if(Math.abs((cash + online) - net) > 0.1) {
+            return alert(`Payment Mismatch! Total Paid: ₹${(cash+online).toFixed(2)} | Net: ₹${net.toFixed(2)}`);
+        }
+
+        if((mode === "ONLINE" || mode === "SPLIT") && (!utr || utr.trim() === "")) {
+            return alert("Mandatory Error: UTR/Reference No is required.");
+        }
+
+        alert("Validation Success. Printing...");
+        window.print();
+    }
+    /* --- AAPKA JAVASCRIPT END --- */
+</script>
+
+</body>
+</html>
